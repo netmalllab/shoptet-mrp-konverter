@@ -1,0 +1,11 @@
+# Klasický webhosting (Apache) – nahrať do koreňa subdomény spolu s index.html a src/
+<IfModule mod_headers.c>
+  Header set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "no-referrer"
+  Header set X-Robots-Tag "noindex, nofollow"
+</IfModule>
+<FilesMatch "^(package(-lock)?\.json|CLAUDE\.md|README\.md|vercel\.json|_headers)$">
+  Require all denied
+</FilesMatch>
+RedirectMatch 404 ^/(tests|node_modules|\.git)(/|$)

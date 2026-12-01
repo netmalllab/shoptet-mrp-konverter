@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shoptet → MRP konverter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+<header class="strip">
+  <h1>Faktúry zo Shoptetu do MRP K/S</h1>
+  <p>Prevedie export vydaných faktúr zo Shoptetu do importného formátu MRP K/S XML 2.0. Súbory sa spracujú len vo vašom prehliadači a nikam sa neodosielajú.</p>
+</header>
+
+<main class="band">
+  <section class="drop" id="drop">
+    <div class="dz">
+      <h2>Pretiahnite sem export faktúr</h2>
+      <div class="small">Podporované: Shoptet CSV, XLSX alebo XML pre Pohodu (Stormware). Môžete pridať aj viac súborov naraz.</div>
+      <div class="row">
+        <button id="pick">Vybrať súbory</button>
+        <button class="sec" id="clear" disabled>Vymazať</button>
+        <input type="file" id="file" accept=".csv,.xlsx,.xls,.xml" multiple hidden>
+      </div>
+      <div class="files" id="files">Zatiaľ nie je nahraný žiadny súbor.</div>
+    </div>
+    <ol class="steps">
+      <li>V Shoptete otvorte <b>Doklady → Faktúry</b>, vyberte obdobie a dajte <b>Export</b> (CSV).</li>
+      <li>Súbor pretiahnite sem a skontrolujte sumy a upozornenia.</li>
+      <li>Stiahnite <b>XML pre MRP</b>.</li>
+      <li>V MRP K/S v agende <b>Faktúry vydané</b> spustite import z XML MRP-K/S verzie 2.0.</li>
+    </ol>
+  </section>
+
+  <div id="err"></div>
+  <section id="result" hidden>
+    <div class="kpis">
+      <div><span>Faktúr</span><div class="num" id="kCount">0</div></div>
+      <div><span>Základ spolu</span><div class="num" id="kBase">0</div></div>
+      <div><span>DPH spolu</span><div class="num" id="kVat">0</div></div>
+      <div><span>Na úhradu spolu</span><div class="num" id="kTotal">0</div></div>
+    </div>
+    <div class="row" style="margin-bottom:16px">
+      <button id="dl">Stiahnuť XML pre MRP</button>
+      <button class="sec" id="copy">Kopírovať XML</button>
+      <button class="sec" id="show">Zobraziť XML</button>
+      <span class="small" id="status" role="status"></span>
+    </div>
+    <div id="warnAll"></div>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Číslo</th><th>Dátum</th><th>Odberateľ</th><th class="r">Základ</th><th class="r">DPH</th><th class="r">Zaokr.</th><th class="r">Spolu</th><th>Kontrola</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <pre id="xml" hidden></pre>
+  </section>
+
+  <details id="settings">
+    <summary>Nastavenia prevodu</summary>
+    <p class="small">Kódy DPH, číselné rady a formy úhrad musia zodpovedať číselníkom v MRP klienta – nastavte ich raz s účtovníčkou. Nastavenia sa pamätajú v tomto prehliadači.</p>
+    <div class="grid">
+      <label>Číslovanie dokladov
+        <select id="numbering"><option value="shoptet">Číslo faktúry zo Shoptetu</option><option value="mrp">MRP pridelí číslo z radu</option></select>
+        <small>Pri „MRP pridelí“ sa číslo zo Shoptetu uloží ako pôvodné číslo dokladu.</small></label>
+      <label>Číselný rad (prefix) v MRP<input id="prefix" maxlength="10"><small>Len pri číslovaní v MRP; rad musí v MRP existovať.</small></label>
+      <label>Stredisko<input id="costCentre" maxlength="6"><small>Nepovinné.</small></label>
+      <label>Kód typu DPH – tuzemsko<input id="taxCode" maxlength="4"><small>Z číselníka Typy DPH v MRP; v SK verzii 10 = tuzemské uskutočnené plnenie.</small></label>
+      <label>Kód typu DPH – dodanie do EÚ<input id="taxCodeEU" maxlength="4"><small>Pre firmy s IČ DPH v EÚ, 0 %.</small></label>
+      <label>Kód typu DPH – OSS<input id="taxCodeOSS" maxlength="4"><small>Pre predaj spotrebiteľom do EÚ.</small></label>
+      <label>Zaokrúhlenie celkovej sumy
+        <select id="rounding"><option value="cash">Na 0,05 € pri platbe v hotovosti</option><option value="always">Vždy na 0,05 €</option><option value="none">Nezaokrúhľovať</option></select>
+        <small>Pri XML pre Pohodu sa berie zaokrúhlenie priamo zo Shoptetu.</small></label>
+      <label>Prepočet súm v MRP
+        <select id="recalc"><option value="1">Neprepočítavať (sumy zo Shoptetu)</option><option value="2">Prepočítať v MRP</option><option value="0">Podľa nastavenia v MRP</option></select></label>
+      <div style="display:grid;gap:10px;align-content:start">
+        <label class="chk"><input type="checkbox" id="skipZeroLines"> Vynechať nulové riadky (doprava a platba za 0 €)</label>
+        <label class="chk"><input type="checkbox" id="codeInDescription"> Pridať kód produktu do popisu položky</label>
+      </div>
+      <label>Formy úhrady → kód v MRP<textarea id="payMap"></textarea><small>Riadok: časť názvu=kód z MRP (max. 10 znakov).</small></label>
+      <label>Spôsoby dopravy → kód v MRP<textarea id="shipMap" placeholder="packeta=Packeta&#10;osobn=osobný"></textarea><small>Nepovinné, rovnaký zápis.</small></label>
+      <label>Krajiny v Shoptet CSV<textarea id="countryIds"></textarea><small>ID krajiny zo Shoptetu=kód krajiny.</small></label>
+    </div>
+    <div class="row" style="padding-bottom:20px"><button class="sec" id="reset">Obnoviť predvolené nastavenia</button></div>
+  </details>
+</main>
+<footer class="band">Developed by NETMALL s.r.o. · netmall.sk · Formát: MRP K/S XML 2.0, agenda Faktúry vydané</footer>
+
+<script src="src/core.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
